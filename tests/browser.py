@@ -115,6 +115,7 @@ if __name__ == "__main__":
     mode.add_argument("--url")
     mode.add_argument("--site", type=Path)
     args = cli.parse_args()
+    args.out = args.out.resolve()
     args.out.mkdir(parents=True, exist_ok=False)
     server = None
     if args.site:
