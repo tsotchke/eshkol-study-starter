@@ -1,0 +1,36 @@
+name: Share a classroom or project result
+description: Report what happened when you tried the exercise, without uploading private data.
+title: "Study experience — "
+body:
+  - type: markdown
+    attributes:
+      value: "Issues are public. Leave out names, grades, private readings and any files you cannot share."
+  - type: dropdown
+    id: trial
+    attributes:
+      label: What did you try?
+      options:
+        - First exercise
+        - Adapted a lesson for another person
+        - Repeated a check with a later dataset
+        - Used the SDK in another project
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What did you change, and what happened when you ran it?
+    validations:
+      required: true
+  - type: input
+    id: public_copy
+    attributes:
+      label: Optional link to a public reproduction
+  - type: textarea
+    id: stuck
+    attributes:
+      label: What was hard to do without help?
+  - type: textarea
+    id: return
+    attributes:
+      label: What would make it useful to run again?

@@ -1,0 +1,62 @@
+name: Browser exercise
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: browser-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  handout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      STUDY_CHROMIUM: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install the released SDK and Chromium
+        run: |
+          python -m pip install --require-hashes --no-deps -r requirements.txt
+          python -m pip install playwright==1.59.0
+          python -m playwright install chromium
+      - name: Check the public example and the separate classroom copy
+        run: |
+          python study.py build --out site --publish-answers examples/harbor-readings.csv
+          python study.py build --out classroom
+          test "$(find classroom -type f | wc -l)" -eq 1
+          python tests/browser.py --site site --out browser-checks
+      - uses: actions/upload-artifact@v7
+        if: github.event_name != 'pull_request'
+        with:
+          name: offline-exercise
+          path: classroom/index.html
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-pages-artifact@v5
+        if: github.repository == 'tsotchke/eshkol-study-starter' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: site
+  publish:
+    if: github.repository == 'tsotchke/eshkol-study-starter' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: handout
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deployment

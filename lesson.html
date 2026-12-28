@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light"><title>Prediction lab · Eshkol</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{--ink:#113734;--muted:#4c6765;--line:#cfdad5;--mint:#d9f0e6;--sea:#006653;--rust:#a2421f;--bg:#f7f6ef;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;margin:0}
+main{max-width:1260px;padding:23px 4% 52px;margin:auto}
+header,.row,footer{display:flex;gap:11px;align-items:center;flex-wrap:wrap}
+header,footer{justify-content:space-between;border-bottom:1px solid #b9cbc5;padding:0 0 17px}
+header strong{letter-spacing:-.04em;font-size:20px}
+a{color:var(--sea);text-underline-offset:3px}
+h1,h2,h3,p{margin:0}
+h1{font-family:Georgia,serif;font-weight:400;font-size:clamp(32px,4.45vw,60px);letter-spacing:-.046em;line-height:1.08;max-width:970px;overflow-wrap:anywhere}
+h2{font-size:20px;letter-spacing:-.035em;line-height:1.3}
+p,small,caption{color:var(--muted);overflow-wrap:anywhere}
+small,caption{font-size:14px}
+#brief{padding:28px 0 22px}#brief p{margin:12px 0 0;max-width:820px}
+.step{font:600 12px var(--mono);color:#026451;letter-spacing:.11em;text-transform:uppercase}
+#stage{margin-bottom:12px}
+#columns{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(325px,1fr);gap:20px;align-items:start}
+.panel{border:1px solid var(--line);border-radius:14px;background:#fff;padding:21px;min-width:0}
+.panel+.panel{margin-top:16px}
+.stack>*+*{margin-top:14px}
+#engine{color:var(--sea)}
+#chart{display:block;width:100%;height:auto}
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;color:#385653;font-size:14px}
+.legend span:before{content:"";display:inline-block;vertical-align:middle;width:14px;height:4px;margin-right:6px;background:currentColor}
+.legend span:first-child:before{width:8px;height:8px;border-radius:50%}
+.legend .a{color:#006858}.legend .b{color:#aa441f}
+#recording{background:#fbfcf9}
+.scroll{overflow:auto;max-height:320px}
+table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap;font-size:14px;font-variant-numeric:tabular-nums}
+caption{text-align:left;padding-bottom:6px;white-space:normal}
+td,th{padding:9px 8px;border-bottom:1px solid #e0e8e3}
+th{background:#edf4f1;font-weight:600;position:sticky;top:0}
+td:first-child,th:first-child{text-align:left}
+code,pre{font:14px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+pre{background:#f1f5f2;padding:12px;border-radius:7px;max-height:330px;overflow:auto}
+button,textarea{color:inherit;background:white;font:inherit;border:1px solid #a3b9b2;border-radius:8px;max-width:100%}
+button{cursor:pointer;font-size:14px;font-weight:600;padding:10px 14px}
+button:hover{background:#ebf5f1}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid #648fb8;outline-offset:3px}
+button.go{background:var(--sea);color:white;border-color:var(--sea);padding:13px 15px;width:100%;font-size:16px}
+button.go:hover{background:#004b3f}
+textarea{display:block;width:100%;padding:10px 12px;margin-top:6px;resize:vertical}
+#equation{font:15px/1.55 var(--mono);background:#133736;color:#f5fff5}
+#options{display:flex;gap:6px}
+#options button{flex:1;padding:11px 5px}
+#options button[aria-pressed=true]{background:var(--mint);border-color:var(--sea);color:#005144}
+label{display:block;font-size:15px;font-weight:600}
+label textarea{font-size:15px;font-weight:400}
+.notice{border-left:4px solid var(--sea);padding:13px 14px;background:#e5f5ec;color:#18483f;font-size:15px;overflow-wrap:anywhere}
+#error{background:#ffeadb;border-color:var(--rust);color:#8a310d;margin-bottom:15px}
+#results{border-top:4px solid var(--sea)}
+#predicted{font-size:15px;font-weight:600;overflow-wrap:anywhere}
+summary{cursor:pointer;font-weight:600}
+details p{padding-top:9px}
+#studio{margin-top:18px}#studio .row{margin-top:12px}
+footer{margin-top:22px;padding:19px 0 0;border-bottom:none;border-top:1px solid var(--line);font-size:14px}
+[hidden]{display:none!important}
+@media(max-width:780px){main{padding:16px 13px 32px}#columns{grid-template-columns:minmax(0,1fr);gap:14px}.panel{padding:15px}#brief{padding:19px 0}header strong{font-size:19px}#chart{min-height:160px}td,th{padding:8px 6px}}
+</style></head><body>
+<main>
+<header><strong>∂ Eshkol · Prediction lab</strong><div class="row"><small id="engine" role="status">Starting Eshkol…</small><a href="#studio">Teach this</a></div></header>
+<div id="brief"><div class="step" id="stage">Make a prediction</div><h1 id="title">One experiment, two models</h1><p id="description"></p></div>
+<p id="error" class="notice" role="alert" hidden></p>
+<div id="columns">
+<div>
+<section class="panel stack" id="recording">
+<h2 id="graphTitle">The recorded measurements</h2>
+<div class="legend"><span>Measured</span><span class="a">Model A</span><span class="b">Model B</span><span id="mineKey" style="color:#63558b" hidden>My rule</span></div>
+<svg id="chart" viewBox="0 0 640 295" role="img" aria-label="Readings and model predictions. Open circles mark the proposed inputs."></svg>
+<div class="scroll"><table><caption id="targetLabel">Proposed readings</caption><thead id="heads"></thead><tbody id="targets"></tbody></table></div>
+<p class="notice" id="precision"></p>
+<details><summary>See the original readings and equations</summary><pre id="reference"></pre></details>
+</section>
+<section id="results" class="panel stack" hidden>
+<h2>How close were the predictions?</h2><p id="finding" role="status"></p>
+<div class="scroll"><table><caption>Mean absolute error on the new readings only</caption><thead><tr><th>Rule</th><th id="errUnit">Error</th><th>Misses</th></tr></thead><tbody id="grades"></tbody></table></div>
+<div class="row"><button id="resultFile">Scores JSON</button><button id="completed">Completed study</button></div>
+</section>
+</div>
+<aside class="panel stack">
+<div class="step" id="decision">01 / Choose a model</div>
+<h2>What do you expect?</h2>
+<div id="options" role="group" aria-label="Select model">
+<button type="button" id="pickA" aria-pressed="true">A</button>
+<button type="button" id="pickB" aria-pressed="false">B</button>
+<button type="button" id="pickC" aria-pressed="false">My rule</button>
+</div>
+<label>Eshkol equation<textarea id="equation" spellcheck="false" maxlength="320" rows="3" readonly></textarea></label>
+<button id="previewRule" hidden>Preview equation</button>
+<small id="syntax">Choose My rule to write a new equation in x.</small>
+<div id="writing">
+<label>Why this prediction?<textarea id="reason" rows="3" maxlength="240" placeholder="What pattern are you relying on?" required></textarea></label>
+</div>
+<div id="predicted" aria-live="polite"></div>
+<button class="go" id="lock">Commit prediction</button>
+<div id="frozen" class="stack" hidden>
+<p class="notice" id="receipt"></p>
+<div class="row"><button id="save">Save prediction</button><button id="export">Export .esk</button></div>
+<button class="go" id="reveal" hidden>Reveal recorded readings</button>
+<button id="chooseReadings">Load readings CSV</button><input type="file" id="csv" accept=".csv,.txt" hidden>
+<small id="fileHelp"></small>
+</div>
+<button id="again" hidden>Try again for practice</button>
+<small id="tip">Your prediction stays on this device. Save a copy before looking at the answers.</small>
+<div class="row"><button id="restore">Open saved prediction</button><input type="file" accept=".json" id="saved" hidden></div>
+</aside>
+</div>
+<details class="panel" id="studio">
+<summary>Teach this or use another study</summary>
+<p>Download the exercise without its answer file. Send the readings later as a CSV headed <code>x,y</code>, in the same order as the proposed inputs. A saved prediction is editable. Collect it before releasing the key if timing matters.</p>
+<p>To make your own exercise, open an unscored <a href="https://fieldbook.eshkol.ai/tools/workshop" rel="noopener" target="_blank">Workshop</a> study with at least two initial readings. Review what it contains before sharing.</p>
+<div class="row"><button id="handout">Save offline exercise</button><button id="baseFile">Study JSON</button><button id="importBase">Open another study</button><input type="file" accept=".json" id="newBase" hidden></div>
+</details>
+<footer><span>Calculations run locally in Eshkol.</span><a id="repo" href="https://github.com/tsotchke/eshkol-study-starter">Source and teaching guide ↗</a></footer>
+</main>
+<script id="activity" type="application/json">@@PAYLOAD@@</script>
+@@RUNTIME@@
+</body></html>

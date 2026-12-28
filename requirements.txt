@@ -1,0 +1,1 @@
+eshkol-workshop @ https://github.com/tsotchke/eshkol-fieldbook/raw/3e3c316316a39d56673594bfdf99b05d3d25692e/previews/workshop-1-1/eshkol_workshop-0.1.1-py3-none-any.whl --hash=sha256:a6f543184f70d0060bcef2591f6bc29a4e01a235f079e9696325472ef490ae4d

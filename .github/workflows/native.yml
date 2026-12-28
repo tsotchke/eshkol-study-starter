@@ -1,0 +1,139 @@
+name: Native reproducibility
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-deps:
+    name: LLVM 21 for Windows
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        cpu: [x86_64, aarch64]
+    steps:
+      - uses: actions/cache@v5
+        id: cached
+        with:
+          path: llvm-archive/llvm-${{ matrix.cpu }}.tar.xz
+          key: study-llvm-21.1.8-${{ matrix.cpu }}-windows-msvc-v1
+          enableCrossOsArchive: true
+      - name: Prefetch and verify the official LLVM archive
+        if: steps.cached.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p llvm-archive
+          cpu=${{ matrix.cpu }}
+          file=llvm-archive/llvm-$cpu.tar.xz
+          case "$cpu" in
+            aarch64) sha=f214b1226d8de005b5f691dd29d9dfea2b49e22d0de445429916173dbb626f7f ;;
+            x86_64) sha=749d22f565fcd5718dbed06512572d0e5353b502c03fe1f7f17ee8b8aca21a47 ;;
+          esac
+          curl -fsSL --retry 3 --max-time 360 --speed-time 60 --speed-limit 102400 \
+            "https://github.com/llvm/llvm-project/releases/download/llvmorg-21.1.8/clang+llvm-21.1.8-$cpu-pc-windows-msvc.tar.xz" -o "$file"
+          echo "$sha  $file" | sha256sum -c -
+  native:
+    needs: windows-deps
+    if: ${{ !cancelled() }}
+    name: ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-22.04, target: linux-x64, arch: x64}
+          - {os: ubuntu-22.04-arm, target: linux-arm64, arch: arm64}
+          - {os: windows-latest, target: windows-x64, arch: x64}
+          - {os: windows-11-arm, target: windows-arm64, arch: arm64}
+          - {os: macos-15-intel, target: macos-x64, arch: x64}
+          - {os: macos-15, target: macos-arm64, arch: arm64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          architecture: ${{ matrix.arch }}
+      - name: Install LLVM 21 and native link dependencies
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # A refused connection must be retried before GPG reads any input.
+          key="$RUNNER_TEMP/study-llvm.asc"
+          curl -fsSL --retry 4 --retry-all-errors --retry-max-time 180 \
+            --connect-timeout 20 --max-time 60 \
+            -o "$key" https://apt.llvm.org/llvm-snapshot.gpg.key
+          gpg --dearmor < "$key" | sudo tee /usr/share/keyrings/study-llvm.gpg >/dev/null
+          echo "deb [signed-by=/usr/share/keyrings/study-llvm.gpg] https://apt.llvm.org/jammy/ llvm-toolchain-jammy-21 main" | sudo tee /etc/apt/sources.list.d/study-llvm.list
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y --no-install-recommends clang-21 libllvm21 lld-21 libreadline-dev libsqlite3-dev libssl-dev libpcre2-dev libzstd-dev libncurses-dev libblas-dev liblapack-dev patchelf
+          echo "ESHKOL_CXX_COMPILER=/usr/bin/clang++-21" >> "$GITHUB_ENV"
+          echo "/usr/lib/llvm-21/bin" >> "$GITHUB_PATH"
+          echo "LD_LIBRARY_PATH=/usr/lib/llvm-21/lib" >> "$GITHUB_ENV"
+      - name: Restore verified LLVM archive
+        if: runner.os == 'Windows'
+        uses: actions/cache/restore@v5
+        with:
+          path: llvm-archive/llvm-${{ matrix.arch == 'arm64' && 'aarch64' || 'x86_64' }}.tar.xz
+          key: study-llvm-21.1.8-${{ matrix.arch == 'arm64' && 'aarch64' || 'x86_64' }}-windows-msvc-v1
+          enableCrossOsArchive: true
+      - name: Install matching Windows LLVM 21 and compiler-rt
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $cpu = if ($env:RUNNER_ARCH -eq 'ARM64') { 'aarch64' } else { 'x86_64' }
+          $hash = @{
+            aarch64 = 'f214b1226d8de005b5f691dd29d9dfea2b49e22d0de445429916173dbb626f7f'
+            x86_64 = '749d22f565fcd5718dbed06512572d0e5353b502c03fe1f7f17ee8b8aca21a47'
+          }
+          $folder = "clang+llvm-21.1.8-$cpu-pc-windows-msvc"
+          $url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-21.1.8/$folder.tar.xz"
+          $archive = "$env:GITHUB_WORKSPACE/llvm-archive/llvm-$cpu.tar.xz"
+          if (!(Test-Path $archive)) {
+            $archive = "$env:RUNNER_TEMP/llvm.tar.xz"
+            curl.exe -fLsS --retry 2 --speed-limit 102400 --speed-time 60 --max-time 400 -o $archive $url
+            if ($LASTEXITCODE -ne 0) { throw 'LLVM download failed' }
+          }
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $hash[$cpu]) { throw 'LLVM archive could not be verified' }
+          $root = 'C:\fb-toolchain'
+          New-Item -ItemType Directory -Path $root | Out-Null
+          # Extract the two streams separately. The Windows tar.exe reader can stall on this SDK.
+          Write-Host "Unpacking verified LLVM SDK for $cpu"
+          $intermediate = Join-Path $root 'intermediate'
+          & 7z x $archive "-o$intermediate" -y | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'LLVM xz extraction failed' }
+          $tar = @(Get-ChildItem -Path $intermediate -File -Filter '*.tar')
+          if ($tar.Count -ne 1) { throw 'Expected exactly one LLVM tar archive' }
+          & 7z x $tar[0].FullName "-o$root" "$folder\bin\*" "$folder\lib\clang\*" -y | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'LLVM tar extraction failed' }
+          $llvm = "$root\$folder"
+          & "$llvm\bin\clang++.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw 'clang++ did not start' }
+          "LLVM_HOME=$llvm" >> $env:GITHUB_ENV
+          "ESHKOL_CXX_COMPILER=$llvm\bin\clang++.exe" >> $env:GITHUB_ENV
+          "$llvm\bin" >> $env:GITHUB_PATH
+      - name: Install the public Eshkol and Workshop releases
+        run: |
+          python tests/install_runner.py ${{ matrix.target }}
+          python -m pip install --require-hashes --no-deps -r requirements.txt
+      - name: Check sample inputs and native predictions
+        env:
+          STUDY_TEST_DIR: ${{ runner.temp }}/starter-samples
+        run: |
+          python tests/test_study.py
+          python study.py predict --model A --reason "A constant slope" --out prediction.json
+          python study.py score prediction.json --answers examples/harbor-readings.csv --work scratch --out replay
+          eshkol-run -r replay/submitted.esk

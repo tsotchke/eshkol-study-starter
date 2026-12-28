@@ -1,0 +1,75 @@
+{
+  "schema": "eshkol.workshop/1",
+  "title": "How high will the water rise?",
+  "x_unit": "6 min step",
+  "y_unit": "mm",
+  "rows": [
+    [
+      0,
+      799
+    ],
+    [
+      1,
+      833
+    ],
+    [
+      2,
+      864
+    ],
+    [
+      3,
+      913
+    ],
+    [
+      4,
+      942
+    ],
+    [
+      5,
+      994
+    ],
+    [
+      6,
+      1025
+    ],
+    [
+      7,
+      1070
+    ],
+    [
+      8,
+      1117
+    ],
+    [
+      9,
+      1148
+    ],
+    [
+      10,
+      1189
+    ],
+    [
+      11,
+      1221
+    ]
+  ],
+  "editions": [
+    {
+      "start": 12,
+      "a": "(+ (/ 30922 39) (* (/ 11269 286) x))",
+      "b": "(+ (/ 288837 364) (/ (* x (+ 156237 (* 139 x))) 4004))",
+      "limit": 20,
+      "offers": [
+        [
+          14,
+          1
+        ],
+        [
+          15,
+          1
+        ]
+      ],
+      "reason": "San Francisco Bay, 28 December 2026. Step 0 is 07:18 UTC. Predict the level at 08:42 and 08:48. The gauge reports millimetres above Mean Lower Low Water in this exercise."
+    }
+  ]
+}
